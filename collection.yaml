@@ -1,0 +1,67 @@
+# The UK textbook collection.
+#
+# One entry point for the four UK books: the landing page, the deployment base
+# URL and the order qualifications are presented in. Individual books declare
+# their own identity in books/<id>/book.yaml.
+
+title: Interactive Textbooks
+description: >-
+  Free, interactive UK curriculum textbooks. Every Practise set is checked by a
+  computer. Read online, with nothing to install.
+licence:
+  name: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+  url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+base_url: https://uk.open-textbook.org/
+
+# Proofs and classes are published by the maths site. A `:::prove` or `:::class`
+# reference resolves against these when the local book is not present.
+external_refs:
+  proofs:
+    base_url: https://maths.open-textbook.org/proofs/
+    manifest: https://maths.open-textbook.org/proofs.yaml
+  classes:
+    base_url: https://maths.open-textbook.org/numerical-methods/
+
+default_theme: editorial
+themes:
+  # calm
+  - editorial
+  - clean
+  - harbour
+  - chalk
+  - projector
+  # vivid
+  - neon
+  - phosphor
+  - glass
+  - blueprint
+
+default_layout: matrix
+layouts:
+  - id: matrix
+    title: Matrix
+    description: Books sit in a grid under each qualification, so you can compare them at a glance.
+  - id: ledger
+    title: Ledger
+    description: Every book sits on one line, so you can scan the list quickly.
+  - id: focus
+    title: Focus
+    description: One book on each row and larger text, so you can read calmly for longer.
+  - id: notebook
+    title: Notebook
+    description: Big headings and rounded cards, so each page feels like a friendly notebook.
+  - id: atlas
+    title: Atlas
+    description: Short lists side by side in columns, so you can see every book at once.
+
+theme_selector: true
+
+qualifications:
+  - id: GCSE
+    title: GCSE
+    note: Grades 9-1, with Foundation and Higher tier where the board offers it.
+    region: England · Ages 14–16
+  - id: A-level
+    title: A level
+    note: Full A-level courses.
+    region: England · Ages 16–18

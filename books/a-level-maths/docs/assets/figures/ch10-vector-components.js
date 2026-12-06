@@ -1,0 +1,280 @@
+// Guided investigation for the components of a vector in the plane.
+//
+// Guided, not a sandbox: the page asks the reader to predict what happens to
+// the column vector when the arrow is drawn from a new starting point, and
+// which value of k makes a second arrow equal to the first. Two sliders set the
+// components of a, two move its starting point, and one sets the multiple k.
+// The copy is always drawn from the origin, so the reader can see that a free
+// vector is fixed by its components and not by where it starts.
+import { SIZE, label, panel, react, slider } from "./kit.js";
+
+const UNIT = 21; // pixels per grid unit
+const ORIGIN_X = 220;
+const ORIGIN_Y = 200;
+const WIDTH = 440;
+const HEIGHT = 400;
+const MINUS = "\u2212";
+const SQUARED = "\u00b2";
+
+function toPx(x) {
+  return ORIGIN_X + x * UNIT;
+}
+
+function toPy(y) {
+  return ORIGIN_Y - y * UNIT;
+}
+
+function arrow(x1, y1, x2, y2, cls, width) {
+  const px1 = toPx(x1);
+  const py1 = toPy(y1);
+  const px2 = toPx(x2);
+  const py2 = toPy(y2);
+  if (Math.hypot(px2 - px1, py2 - py1) < 2) {
+    return (
+      `<circle cx="${px2.toFixed(1)}" cy="${py2.toFixed(1)}" r="4" ` +
+      `class="${cls}"></circle>`
+    );
+  }
+  const angle = Math.atan2(py2 - py1, px2 - px1);
+  const size = width > 2 ? 10 : 8;
+  const spread = 1.1;
+  const bx = px2 - size * Math.cos(angle);
+  const by = py2 - size * Math.sin(angle);
+  const leftX = bx - size * Math.sin(angle) * spread;
+  const leftY = by + size * Math.cos(angle) * spread;
+  const rightX = bx + size * Math.sin(angle) * spread;
+  const rightY = by - size * Math.cos(angle) * spread;
+  return (
+    `<line x1="${px1.toFixed(1)}" y1="${py1.toFixed(1)}" ` +
+    `x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" class="${cls}" ` +
+    `style="fill:none" stroke-width="${width}"></line>` +
+    `<polygon points="${px2.toFixed(1)},${py2.toFixed(1)} ` +
+    `${leftX.toFixed(1)},${leftY.toFixed(1)} ` +
+    `${rightX.toFixed(1)},${rightY.toFixed(1)}" class="${cls}"></polygon>`
+  );
+}
+
+// A dashed guide line, used to drop a perpendicular from the tip of an arrow to
+// each component of the vector.
+function guide(x1, y1, x2, y2) {
+  return (
+    `<line x1="${toPx(x1).toFixed(1)}" y1="${toPy(y1).toFixed(1)}" ` +
+    `x2="${toPx(x2).toFixed(1)}" y2="${toPy(y2).toFixed(1)}" ` +
+    `class="fig-ink" stroke-width="1" stroke-dasharray="5 4"></line>`
+  );
+}
+
+// A word beside the middle of an arrow, pushed clear of the shaft. A "side" of
+// minus one pushes the other way, so two labels do not sit on each other when
+// the arrows lie on top of one another.
+function arrowLabel(x1, y1, x2, y2, text, cls, side) {
+  const px1 = toPx(x1);
+  const py1 = toPy(y1);
+  const px2 = toPx(x2);
+  const py2 = toPy(y2);
+  const dx = px2 - px1;
+  const dy = py2 - py1;
+  const length = Math.hypot(dx, dy) || 1;
+  const x = (px1 + px2) / 2 + (-dy / length) * 15 * side;
+  const y = (py1 + py2) / 2 + (dx / length) * 15 * side + 5;
+  return label({
+    x,
+    y,
+    text,
+    anchor: "middle",
+    size: SIZE.tick,
+    class: cls,
+  });
+}
+
+// A number with a true minus sign and no trailing zero.
+function num(value) {
+  const rounded = Math.round(value * 10) / 10;
+  return (rounded < 0 ? MINUS : "") + Math.abs(rounded).toString();
+}
+
+// A component, written with i and j. A coefficient of one is left unwritten.
+function term(value, letter) {
+  const size = Math.abs(value);
+  return `${size === 1 ? "" : size}${letter}`;
+}
+
+function unitForm(x, y) {
+  if (x === 0 && y === 0) return "0";
+  if (x === 0) return (y < 0 ? MINUS : "") + term(y, "j");
+  if (y === 0) return (x < 0 ? MINUS : "") + term(x, "i");
+  const first = (x < 0 ? MINUS : "") + term(x, "i");
+  const second = y < 0 ? `${MINUS} ${term(y, "j")}` : `+ ${term(y, "j")}`;
+  return `${first} ${second}`;
+}
+
+export function mount(el) {
+  const { svg, readout } = panel(el, {
+    label:
+      "A vector drawn on a grid with its two components, and a second arrow drawn from the origin showing a multiple of the same vector",
+    width: WIDTH,
+    height: HEIGHT,
+  });
+
+  const inputs = {
+    ax: slider(el, { show: false,
+      id: "ax",
+      label: "a across, in units",
+      min: -4,
+      max: 4,
+      step: 1,
+      value: 3,
+      format: num,
+    }),
+    ay: slider(el, { show: false,
+      id: "ay",
+      label: "a up, in units",
+      min: -4,
+      max: 4,
+      step: 1,
+      value: 4,
+      format: num,
+    }),
+    sx: slider(el, { show: false,
+      id: "sx",
+      label: "a starts, across",
+      min: -5,
+      max: 5,
+      step: 1,
+      value: -1,
+      format: num,
+    }),
+    sy: slider(el, { show: false,
+      id: "sy",
+      label: "a starts, up",
+      min: -5,
+      max: 5,
+      step: 1,
+      value: -3,
+      format: num,
+    }),
+    k: slider(el, { show: false,
+      id: "k",
+      label: "the multiple k",
+      min: -2,
+      max: 2,
+      step: 0.5,
+      value: 1,
+      format: num,
+    }),
+  };
+
+  function grid() {
+    let lines = "";
+    for (let x = -10; x <= 10; x += 1) {
+      lines +=
+        `<line x1="${toPx(x).toFixed(1)}" y1="${toPy(-9).toFixed(1)}" ` +
+        `x2="${toPx(x).toFixed(1)}" y2="${toPy(9).toFixed(1)}" ` +
+        `class="fig-grid" stroke-width="1"></line>`;
+    }
+    for (let y = -9; y <= 9; y += 1) {
+      lines +=
+        `<line x1="${toPx(-10).toFixed(1)}" y1="${toPy(y).toFixed(1)}" ` +
+        `x2="${toPx(10).toFixed(1)}" y2="${toPy(y).toFixed(1)}" ` +
+        `class="fig-grid" stroke-width="1"></line>`;
+    }
+    return lines;
+  }
+
+  function update() {
+    const ax = Number(inputs.ax.value);
+    const ay = Number(inputs.ay.value);
+    const sx = Number(inputs.sx.value);
+    const sy = Number(inputs.sy.value);
+    const k = Number(inputs.k.value);
+
+    const ex = sx + ax;
+    const ey = sy + ay;
+    const bx = k * ax;
+    const by = k * ay;
+    const length = Math.hypot(ax, ay);
+    const copyLength = Math.hypot(bx, by);
+
+    const axes =
+      `<line x1="${toPx(-10).toFixed(1)}" y1="${toPy(0).toFixed(1)}" ` +
+      `x2="${toPx(10).toFixed(1)}" y2="${toPy(0).toFixed(1)}" ` +
+      `class="fig-ink" stroke-width="1"></line>` +
+      `<line x1="${toPx(0).toFixed(1)}" y1="${toPy(-9).toFixed(1)}" ` +
+      `x2="${toPx(0).toFixed(1)}" y2="${toPy(9).toFixed(1)}" ` +
+      `class="fig-ink" stroke-width="1"></line>`;
+
+    // The across component and the up component, drawn from the start of a,
+    // with a dashed guide dropping the tip of a onto each of them.
+    let parts = "";
+    if (ax !== 0) {
+      parts +=
+        guide(ex, ey, ex, sy) + arrow(sx, sy, ex, sy, "fig-warn", 2);
+    }
+    if (ay !== 0) {
+      parts +=
+        guide(ex, ey, sx, ey) + arrow(sx, sy, sx, ey, "fig-warn", 2);
+    }
+    if (ax !== 0 && ay !== 0) {
+      parts +=
+        arrowLabel(sx, sy, ex, sy, `across ${num(ax)}`, "text-warn", -1) +
+        arrowLabel(sx, sy, sx, ey, `up ${num(ay)}`, "text-warn", 1);
+    }
+
+    svg.innerHTML =
+      grid() +
+      axes +
+      parts +
+      arrow(sx, sy, ex, ey, "fig-accent", 3) +
+      arrow(0, 0, bx, by, "fig-good", 3) +
+      arrowLabel(sx, sy, ex, ey, "a", "text-accent", 1) +
+      arrowLabel(0, 0, bx, by, "k a", "text-good", -1);
+
+    let verdict;
+    if (k === 0) {
+      verdict =
+        `k = 0, so the copy is the zero vector. It has no length and no ` +
+        `direction.`;
+    } else if (k === 1) {
+      verdict =
+        `k = 1, so the copy has the same column vector as a. The two arrows ` +
+        `are equal, even though they start at different points.`;
+    } else if (k === -1) {
+      verdict =
+        `k = ${MINUS}1, so the copy is ${MINUS}a. It has the same length as a ` +
+        `and the opposite direction.`;
+    } else if (k > 0) {
+      verdict =
+        `k = ${num(k)}, which is positive, so the copy is parallel to a and ` +
+        `points the same way. It is ${k > 1 ? "longer" : "shorter"} than a.`;
+    } else {
+      verdict =
+        `k = ${num(k)}, which is negative, so the copy is parallel to a and ` +
+        `points the opposite way. It is ` +
+        `${Math.abs(k) > 1 ? "longer" : "shorter"} than a.`;
+    }
+
+    readout.innerHTML =
+      `a starts at (${num(sx)}, ${num(sy)}) and ends at (${num(ex)}, ${num(ey)}), ` +
+      `so a = (${num(ax)}, ${num(ay)}) = ${unitForm(ax, ay)}. ` +
+      `Its length is the square root of (${num(ax)})${SQUARED} + ` +
+      `(${num(ay)})${SQUARED}, which is <strong>${length.toFixed(2)}</strong> ` +
+      `units. ` +
+      `The copy drawn from the origin is (${num(bx)}, ${num(by)}) and its ` +
+      `length is <strong>${copyLength.toFixed(2)}</strong> units. ` +
+      `${verdict} ` +
+      `<em>Move the two start sliders. Watch the column vector and the length ` +
+      `as the arrow slides across the grid.</em>`;
+
+    svg.setAttribute(
+      "aria-label",
+      `A vector a with column (${num(ax)}, ${num(ay)}), drawn from the point ` +
+        `(${num(sx)}, ${num(sy)}) to the point (${num(ex)}, ${num(ey)}), with ` +
+        `length ${length.toFixed(2)} units. Its across component is ` +
+        `${num(ax)} and its up component is ${num(ay)}. A second arrow from ` +
+        `the origin shows k a with k equal to ${num(k)}, with length ` +
+        `${copyLength.toFixed(2)} units.`,
+    );
+  }
+
+  react(Object.values(inputs), update);
+}

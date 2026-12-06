@@ -1,0 +1,24 @@
+{
+  // Deployment configuration for uk.open-textbook.org.
+  //
+  // The collection is static files, so the Worker is an asset server with no
+  // script of its own. `compatibility_date` is required by Wrangler and is the
+  // date the runtime behaviour is pinned to; bump it deliberately.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "open-textbook-uk",
+  "compatibility_date": "2026-10-11",
+  // One origin, and only one. Both are closed so `wrangler deploy` cannot
+  // reopen the workers.dev hostname or publish preview versions by accident.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "uk.open-textbook.org",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./site",
+    "not_found_handling": "404-page"
+  }
+}

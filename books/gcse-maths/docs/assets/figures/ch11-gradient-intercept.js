@@ -1,0 +1,166 @@
+// Guided investigation: what m and c do to the line y = mx + c.
+//
+// Guided, not a sandbox: the page asks the reader to predict the shape of the
+// line for a negative m and the effect of c before touching a slider, then to
+// explain why c moves the line without changing its steepness. The figure draws
+// the rise and the run as a triangle, so the gradient is a picture rather than a
+import { SIZE, fmt, label, panel, react, slider } from "./kit.js";
+
+export function mount(el) {
+  const ORIGIN_X = 210;
+  const ORIGIN_Y = 200;
+  const UNIT = 26;
+  const X_MIN = -6;
+  const X_MAX = 6;
+  const Y_MIN = -6;
+  const Y_MAX = 6;
+
+  const { svg, readout } = panel(el, {
+    label:
+      "A straight line on a coordinate grid with a rise and run triangle showing the gradient and a marked point where the line crosses the y-axis",
+    width: 420,
+    height: 420,
+    max: 520,
+  });
+
+  const gradient = slider(el, { show: false,
+    id: "gradient",
+    label: "Gradient m",
+    min: -3,
+    max: 3,
+    step: 1,
+    value: 2,
+  });
+  const intercept = slider(el, { show: false,
+    id: "intercept",
+    label: "Intercept c",
+    min: -2,
+    max: 2,
+    step: 1,
+    value: 1,
+  });
+
+  const px = (x) => ORIGIN_X + x * UNIT;
+  const py = (y) => ORIGIN_Y - y * UNIT;
+
+  // The line is clipped to the grid by hand, so the drawing keeps a rise and a
+  // run inside the axes and no line runs off into the labels.
+  function visibleLine(m, c) {
+    const candidates = [X_MIN, X_MAX];
+    if (m !== 0) {
+      candidates.push((Y_MIN - c) / m, (Y_MAX - c) / m);
+    }
+    const inside = candidates
+      .filter((x) => x >= X_MIN - 1e-9 && x <= X_MAX + 1e-9)
+      .map((x) => Math.min(X_MAX, Math.max(X_MIN, x)))
+      .filter((x) => {
+        const y = m * x + c;
+        return y >= Y_MIN - 1e-9 && y <= Y_MAX + 1e-9;
+      });
+    if (inside.length < 2) return null;
+    const start = Math.min(...inside);
+    const end = Math.max(...inside);
+    return { x1: start, y1: m * start + c, x2: end, y2: m * end + c };
+  }
+
+  function update() {
+    const m = Number(gradient.value);
+    const c = Number(intercept.value);
+
+    let grid = "";
+    for (let value = X_MIN; value <= X_MAX; value += 1) {
+      const axisLine = value === 0 ? "fig-ink" : "fig-grid";
+      grid +=
+        `<line x1="${px(value).toFixed(1)}" y1="${py(Y_MAX).toFixed(1)}" ` +
+        `x2="${px(value).toFixed(1)}" y2="${py(Y_MIN).toFixed(1)}" class="${axisLine}"></line>`;
+    }
+    for (let value = Y_MIN; value <= Y_MAX; value += 1) {
+      const axisLine = value === 0 ? "fig-ink" : "fig-grid";
+      grid +=
+        `<line x1="${px(X_MIN).toFixed(1)}" y1="${py(value).toFixed(1)}" ` +
+        `x2="${px(X_MAX).toFixed(1)}" y2="${py(value).toFixed(1)}" class="${axisLine}"></line>`;
+    }
+
+    let labels = "";
+    for (let value = X_MIN + 1; value <= X_MAX - 1; value += 2) {
+      if (value === 0) continue;
+      labels +=
+        label({ x: px(value), y: py(0) + 15, text: value, anchor: "middle", size: SIZE.tick, class: "text-ink" });
+    }
+    for (let value = Y_MIN + 1; value <= Y_MAX - 1; value += 2) {
+      if (value === 0) continue;
+      labels +=
+        label({ x: px(0) - 8, y: py(value) + 4, text: value, anchor: "end", size: SIZE.tick, class: "text-ink" });
+    }
+
+    const segment = visibleLine(m, c);
+    const line = segment
+      ? `<line x1="${px(segment.x1).toFixed(1)}" y1="${py(segment.y1).toFixed(1)}" ` +
+        `x2="${px(segment.x2).toFixed(1)}" y2="${py(segment.y2).toFixed(1)}" ` +
+        `class="fig-accent" stroke-width="3"></line>`
+      : "";
+
+    // The rise is m and the run is 1, so the triangle draws the gradient itself.
+    const triangle =
+      `<polygon points="${px(0).toFixed(1)},${py(c).toFixed(1)} ` +
+      `${px(1).toFixed(1)},${py(c).toFixed(1)} ` +
+      `${px(1).toFixed(1)},${py(c + m).toFixed(1)}" ` +
+      `class="fig-good" fill-opacity="0.2" stroke-dasharray="4 3"></polygon>`;
+
+    const runLabel =
+      label({ x: px(0.5), y: py(c) + (m >= 0 ? 16 : -8), text: "run 1", anchor: "middle", size: SIZE.tick, class: "text-ink" });
+    const riseLabel =
+      label({ x: px(1) + 8, y: py(c + m / 2) + 4, text: `rise ${fmt(m)}`, anchor: "start", size: SIZE.tick, class: "text-ink" });
+
+    const interceptLabel =
+      label({ x: px(0) - 10, y: py(c) - 10, text: `c = ${fmt(c)}`, anchor: "end", size: SIZE.tick, class: "text-warn" });
+
+    svg.innerHTML =
+      grid +
+      labels +
+      triangle +
+      `<line x1="${px(X_MIN).toFixed(1)}" y1="${py(0).toFixed(1)}" ` +
+      `x2="${px(X_MAX).toFixed(1)}" y2="${py(0).toFixed(1)}" class="fig-ink" stroke-width="2"></line>` +
+      `<line x1="${px(0).toFixed(1)}" y1="${py(Y_MIN).toFixed(1)}" ` +
+      `x2="${px(0).toFixed(1)}" y2="${py(Y_MAX).toFixed(1)}" class="fig-ink" stroke-width="2"></line>` +
+      line +
+      runLabel +
+      riseLabel +
+      `<circle cx="${px(0).toFixed(1)}" cy="${py(c).toFixed(1)}" r="6" class="fig-warn"></circle>` +
+      interceptLabel +
+      label({ x: px(X_MAX) - 4, y: py(0) + 16, text: "x", anchor: "end", size: SIZE.tick, class: "text-accent" }) +
+      label({ x: px(0) + 10, y: py(Y_MAX) + 6, text: "y", anchor: "start", size: SIZE.tick, class: "text-accent" });
+
+    let equation = "";
+    if (m === 0) {
+      equation = `y = ${fmt(c)}`;
+    } else {
+      const coefficient = m === 1 ? "" : m === -1 ? "-" : fmt(m);
+      equation =
+        `y = ${coefficient}x ` + (c < 0 ? `- ${Math.abs(c)}` : `+ ${c}`);
+    }
+
+    let meaning = "";
+    if (m > 0) {
+      meaning = `Each step of 1 to the right lifts the line by ${fmt(m)}.`;
+    } else if (m < 0) {
+      meaning = `Each step of 1 to the right drops the line by ${Math.abs(m)}.`;
+    } else {
+      meaning = "The gradient is 0, so the line is horizontal.";
+    }
+
+    const riseRoute =
+      m === 0
+        ? ""
+        : ` The rise ${fmt(m)} divided by the run 1 gives m = ${fmt(m)}.`;
+
+    readout.innerHTML =
+      `m = <strong>${fmt(m)}</strong> and c = <strong>${fmt(c)}</strong>, ` +
+      `so the rule is <strong>${equation}</strong>. ` +
+      `The line crosses the y-axis at <strong>(0, ${fmt(c)})</strong>. ` +
+      meaning +
+      riseRoute;
+  }
+
+  react([gradient, intercept], update);
+}

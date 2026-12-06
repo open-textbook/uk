@@ -1,0 +1,24 @@
+name: deploy
+
+# The build and the deploy are shared: open-textbook/engine owns both, so this
+# repository cannot drift from the other sites. A pull request builds and stops.
+# A push to main builds, then deploys into the production environment.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  site:
+    uses: open-textbook/engine/.github/workflows/reusable-deploy.yml@v1
+    with:
+      worker: open-textbook-uk
+    secrets: inherit

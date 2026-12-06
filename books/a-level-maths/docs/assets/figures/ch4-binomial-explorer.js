@@ -1,0 +1,102 @@
+// Guided investigation for the binomial coefficients in a row of Pascal's
+// triangle, and the term each one produces in (1 + x)^n.
+import { SIZE, label, panel, react, slider } from "./kit.js";
+
+function pascalRow(n) {
+  const row = [1];
+  for (let i = 1; i <= n; i += 1) {
+    row.push((row[i - 1] * (n - i + 1)) / i);
+  }
+  return row;
+}
+
+function plainPower(x, power) {
+  if (power === 0) return "";
+  if (power === 1) return x;
+  return `${x}^${power}`;
+}
+
+function termText(coefficient, power) {
+  const powerText = plainPower("x", power);
+  return coefficient === 1 && powerText ? powerText : coefficient + powerText;
+}
+
+function expansionText(n) {
+  const row = pascalRow(n);
+  return row.map((coefficient, power) => termText(coefficient, power)).join(" + ");
+}
+
+export function mount(el) {
+  const { svg, readout } = panel(el, {
+    label: "A row of Pascal's triangle with one entry highlighted",
+    width: 420,
+    height: 150,
+    max: 560,
+  });
+
+  const nInput = slider(el, {
+    id: "n",
+    label: "Power n",
+    min: 1,
+    max: 6,
+    step: 1,
+    value: 4,
+    show: false,
+  });
+  const rInput = slider(el, {
+    id: "r",
+    label: "Term number r",
+    min: 0,
+    max: 4,
+    step: 1,
+    value: 2,
+    show: false,
+  });
+
+  function update() {
+    const n = Number(nInput.value);
+    rInput.max = String(n);
+    if (Number(rInput.value) > n) {
+      rInput.value = String(n);
+    }
+    const r = Number(rInput.value);
+    const row = pascalRow(n);
+
+    const boxWidth = 52;
+    const gap = 6;
+    const total = row.length * boxWidth + (row.length - 1) * gap;
+    const left = (420 - total) / 2;
+    const top = 34;
+    const height = 48;
+
+    let cells = "";
+    row.forEach((value, index) => {
+      const x = left + index * (boxWidth + gap);
+      const chosen = index === r;
+      cells +=
+        `<rect x="${x.toFixed(1)}" y="${top}" width="${boxWidth}" height="${height}" rx="6" ` +
+        `class="${chosen ? "fig-accent" : "fig-grid"}"></rect>` +
+        label({ x: x + boxWidth / 2, y: top + height / 2 + 6, text: value, anchor: "middle", class: "text-ink" });
+    });
+
+    const heading =
+      label({ x: 210, y: 22, text: `Row ${n} of Pascal's triangle`, anchor: "middle", class: "text-ink" });
+
+    svg.innerHTML = heading + cells;
+
+    const term = termText(row[r], r);
+    readout.textContent =
+      `The coefficient at r = ${r} is ${row[r]}, so that term of (1 + x)^${n} is ${term}. ` +
+      `The mirror coefficient at r = ${n - r} is also ${row[n - r]}. ` +
+      `The whole expansion is ${expansionText(n)}.`;
+
+    svg.setAttribute(
+      "aria-label",
+      `Row ${n} of Pascal's triangle, with the entry at term number ${r} ` +
+        `highlighted. That entry is ${row[r]}, and it produces the term ${term} ` +
+        `in the expansion of (1 + x) to the power ${n}.`
+    );
+  }
+
+  react([nInput, rInput], update);
+}

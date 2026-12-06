@@ -1,0 +1,124 @@
+// Tier-1 guided investigation: the discharge of a capacitor.
+//
+// Guided, not a sandbox: the page asks the reader to predict before moving a
+// control. The resistance and the capacitance set the time constant, and the
+// figure draws the potential difference as an exponential fall from a fixed
+// starting value. The working point in time sits at one time constant, where the
+// potential difference has fallen to about 37 percent of its starting value.
+//
+// The time axis is real time in milliseconds. Plotting against t divided by the
+// time constant would make the picture identical at every setting, so the reader
+// could not test the prediction that doubling the resistance makes the discharge
+// slower. The axis is rounded up to a readable maximum that covers five time
+// constants, the point at which the discharge is treated as finished.
+import {
+  label,
+  panel,
+  quantity,
+  react,
+  slider,
+  SIZE,
+} from "./kit.js";
+
+export function mount(el) {
+  const { svg, readout } = panel(el, {
+    label:
+      "A potential difference against time in milliseconds for a discharging capacitor, with the working point marked at one time constant",
+    width: 600,
+    height: 280,
+    max: 600,
+  });
+
+  const resistance = slider(el, { show: false,
+    id: "resistance",
+    label: "Resistance (ohm)",
+    min: 100,
+    max: 1000,
+    step: 50,
+    value: 200,
+  });
+  const capacitance = slider(el, { show: false,
+    id: "capacitance",
+    label: "Capacitance (microfarad)",
+    min: 100,
+    max: 500,
+    step: 50,
+    value: 100,
+  });
+
+  const LEFT = 70;
+  const RIGHT = 560;
+  const TOP = 30;
+  const BOTTOM = 230;
+  const V0 = 10; // volts, fixed
+  // Readable time-axis maxima in milliseconds, so the axis carries real time and
+  // the curve stretches or squeezes when the time constant changes.
+  const AXIS_MS = [50, 100, 200, 500, 1000, 2000, 5000];
+
+  const px = (tMs, tMaxMs) => LEFT + (tMs / tMaxMs) * (RIGHT - LEFT);
+  const py = (v) => BOTTOM - (v / V0) * (BOTTOM - TOP);
+
+  function axisMaxMs(tauMs) {
+    const need = 5 * tauMs;
+    const found = AXIS_MS.find((value) => value >= need);
+    return found === undefined ? AXIS_MS[AXIS_MS.length - 1] : found;
+  }
+
+  function update() {
+    const r = Number(resistance.value);
+    const c = Number(capacitance.value) * 1e-6;
+    const tau = r * c; // seconds
+    const tauMs = tau * 1000;
+    const tMax = axisMaxMs(tauMs);
+
+    let axes =
+      `<line x1="${LEFT}" y1="${BOTTOM}" x2="${RIGHT}" y2="${BOTTOM}" class="fig-ink"></line>` +
+      `<line x1="${LEFT}" y1="${BOTTOM}" x2="${LEFT}" y2="${TOP}" class="fig-ink"></line>` +
+      `${label({ x: LEFT, y: TOP - 8, text: `pd / V`, anchor: "start", size: SIZE.heading, class: "text-ink" })}` +
+      `${label({ x: RIGHT, y: BOTTOM + 18, text: `time / ms`, anchor: "end", size: SIZE.heading, class: "text-ink" })}`;
+
+    for (let tick = 0; tick <= 5; tick += 1) {
+      const time = (tick / 5) * tMax;
+      const x = px(time, tMax);
+      axes +=
+        `<line x1="${x.toFixed(1)}" y1="${BOTTOM}" x2="${x.toFixed(1)}" y2="${BOTTOM + 5}" class="fig-ink"></line>` +
+        `${label({ x: x.toFixed(1), y: BOTTOM + 16, text: `${time}`, anchor: "middle", size: SIZE.value, class: "text-ink" })}`;
+    }
+    for (let tick = 0; tick <= 4; tick += 1) {
+      const value = (tick / 4) * V0;
+      const y = py(value);
+      axes +=
+        `<line x1="${LEFT}" y1="${y.toFixed(1)}" x2="${RIGHT}" y2="${y.toFixed(1)}" class="fig-grid"></line>` +
+        `${label({ x: LEFT - 8, y: (y + 4).toFixed(1), text: `${value}`, anchor: "end", size: SIZE.value, class: "text-ink" })}`;
+    }
+
+    let points = "";
+    for (let step = 0; step <= 60; step += 1) {
+      const time = (step / 60) * tMax;
+      const v = V0 * Math.exp(-time / tauMs);
+      points += `${px(time, tMax).toFixed(1)},${py(v).toFixed(1)} `;
+    }
+    const curve = `<polyline points="${points.trim()}" style="fill:none" class="fig-accent" stroke-width="3"></polyline>`;
+
+    // The working point at one time constant.
+    const vTau = V0 * Math.exp(-1);
+    const tauX = px(tauMs, tMax).toFixed(1);
+    const marker = `<circle cx="${tauX}" cy="${py(vTau).toFixed(1)}" r="6" class="fig-warn"></circle>`;
+    const guide =
+      `<line x1="${tauX}" y1="${py(0).toFixed(1)}" x2="${tauX}" y2="${py(vTau).toFixed(1)}" class="fig-grid" stroke-dasharray="4 3"></line>` +
+      `<line x1="${LEFT}" y1="${py(vTau).toFixed(1)}" x2="${tauX}" y2="${py(vTau).toFixed(1)}" class="fig-grid" stroke-dasharray="4 3"></line>`;
+
+    svg.innerHTML = axes + guide + curve + marker;
+
+    const halfLifeMs = tauMs * Math.log(2);
+    readout.innerHTML =
+      `The time axis runs from 0 to <strong>${tMax} ms</strong>. ` +
+      `The time constant is <strong>${quantity(tauMs, "ms", 0)}</strong>. ` +
+      `At one time constant the potential difference has fallen to ` +
+      `<strong>${quantity(vTau, "V", 1)}</strong>, which is about 37 percent of the ${V0} V start. ` +
+      `The half-life is about <strong>${quantity(halfLifeMs, "ms", 0)}</strong>. ` +
+      `<em>Double the resistance: what happens to the time constant?</em>`;
+  }
+
+  react([resistance, capacitance], update);
+}
