@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   site:
-    uses: open-textbook/engine/.github/workflows/reusable-deploy.yml@32c6e5ba0055d718ebb3de9d6703cc1ecc6bd82d
+    uses: open-textbook/engine/.github/workflows/reusable-deploy.yml@7253bcf21bdc4237c93df6f6e587ec5c2cf773a8
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
